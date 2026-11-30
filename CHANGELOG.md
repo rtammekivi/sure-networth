@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/rtammekivi/sure-networth/compare/v0.8.0...v0.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **web:** proxy OAuth token and revoke through the server ([c9ad71a](https://github.com/rtammekivi/sure-networth/commit/c9ad71ab4c67724dc50e57a0bb99332526ef853f))
+
 ## [0.8.0](https://github.com/rtammekivi/sure-networth/compare/v0.7.0...v0.8.0) (2026-10-28)
 
 
