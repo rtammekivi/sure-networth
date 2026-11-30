@@ -672,7 +672,7 @@ async function signOut() {
   const tok = sessionStorage.getItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
   if (tok) {
-    await fetch(`${CONFIG.sure_url}/oauth/revoke`, {
+    await fetch("api/oauth/revoke", {
       method: "POST", body: new URLSearchParams({ token: tok, client_id: CONFIG.client_id })
     }).catch(() => {});
   }
@@ -685,7 +685,7 @@ async function exchangeCode(q) {
   history.replaceState(null, "", redirectUri() + (pending?.hash || ""));
   if (q.has("error")) throw new Error(q.get("error_description") || q.get("error"));
   if (!pending || pending.nonce !== q.get("state")) throw new Error("Sign-in state did not match.");
-  const res = await fetch(`${CONFIG.sure_url}/oauth/token`, {
+  const res = await fetch("api/oauth/token", {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(),

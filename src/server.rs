@@ -8,6 +8,7 @@ use std::{
 use anyhow::Result;
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{Query, State},
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
@@ -98,12 +99,10 @@ struct AppState {
 type Shared = Arc<AppState>;
 
 pub fn router(settings: Settings, http: reqwest::Client) -> Result<Router> {
-    let sure_origin = reqwest::Url::parse(&settings.sure_url)?
-        .origin()
-        .ascii_serialization();
+    reqwest::Url::parse(&settings.sure_url)?;
     let state = Arc::new(AppState {
-        app_csp: csp(APP_HTML, &sure_origin),
-        onboarding_csp: csp(ONBOARDING_HTML, &sure_origin),
+        app_csp: csp(APP_HTML),
+        onboarding_csp: csp(ONBOARDING_HTML),
         sure: Client::new(http.clone(), &settings.sure_url),
         mapping: MappingStore::new(settings.mapping.clone())?,
         settings,
@@ -115,6 +114,8 @@ pub fn router(settings: Settings, http: reqwest::Client) -> Result<Router> {
         .route("/config.json", get(config))
         .route("/api/allocation", get(allocation))
         .route("/api/history", get(history))
+        .route("/api/oauth/token", post(oauth_token))
+        .route("/api/oauth/revoke", post(oauth_revoke))
         .route("/api/onboarding/register", post(register))
         .route("/api/onboarding/verify", post(verify))
         .route("/healthz", get(|| async { "ok" }))
@@ -137,7 +138,7 @@ async fn onboarding(State(s): State<Shared>) -> Response {
 
 /// Each page's one inline script and stylesheet are allowed by hash, so
 /// nothing injected alongside them can run.
-fn csp(html: &str, sure_origin: &str) -> String {
+fn csp(html: &str) -> String {
     let hash = |tag: &str| {
         let open = format!("<{tag}>");
         let start = html.find(&open).expect("inline block") + open.len();
@@ -153,7 +154,7 @@ fn csp(html: &str, sure_origin: &str) -> String {
     };
     format!(
         "default-src 'none'; script-src {}; style-src {}; img-src 'self' data:; \
-         connect-src 'self' {sure_origin}; base-uri 'none'; form-action 'none'; \
+         connect-src 'self'; base-uri 'none'; form-action 'none'; \
          frame-ancestors 'none'",
         hash("script"),
         hash("style"),
@@ -343,6 +344,32 @@ async fn compute(
     ))
 }
 
+async fn oauth_token(State(s): State<Shared>, body: Bytes) -> Response {
+    forward_form(&s, "oauth/token", body).await
+}
+
+async fn oauth_revoke(State(s): State<Shared>, body: Bytes) -> Response {
+    forward_form(&s, "oauth/revoke", body).await
+}
+
+async fn forward_form(s: &AppState, path: &str, body: Bytes) -> Response {
+    let url = format!("{}/{path}", s.settings.sure_url.trim_end_matches('/'));
+    let res = match s
+        .http
+        .post(url)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(body)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return (StatusCode::BAD_GATEWAY, e.to_string()).into_response(),
+    };
+    let status = StatusCode::from_u16(res.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+    let text = res.text().await.unwrap_or_default();
+    no_store((status, [(header::CONTENT_TYPE, "application/json")], text))
+}
+
 #[derive(Deserialize)]
 struct RegisterRequest {
     redirect_uri: String,
@@ -448,21 +475,12 @@ mod tests {
 
     #[test]
     fn csp_allows_only_the_pages_own_inline_blocks() {
-        let policy = csp(
-            "<style>a{}</style><script>go()</script>",
-            "https://sure.example.com",
-        );
+        let policy = csp("<style>a{}</style><script>go()</script>");
         assert!(policy.contains("script-src 'sha256-"));
         assert!(!policy.contains("unsafe-inline"));
-        assert!(policy.contains("connect-src 'self' https://sure.example.com;"));
+        assert!(policy.contains("connect-src 'self';"));
         assert!(policy.contains("frame-ancestors 'none'"));
-        assert_ne!(
-            policy,
-            csp(
-                "<style>a{}</style><script>evil()</script>",
-                "https://sure.example.com"
-            )
-        );
+        assert_ne!(policy, csp("<style>a{}</style><script>evil()</script>"));
     }
 
     #[test]
