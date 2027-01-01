@@ -60,6 +60,16 @@ pub fn fallback_class(account_type: Option<&str>) -> &'static str {
     }
 }
 
+/// Nasdaq Baltic bond tickers: issuer, coupon and maturity year, series
+/// (`ABCD095027A`).
+pub fn is_baltic_bond(ticker: &str) -> bool {
+    let b = ticker.as_bytes();
+    b.len() > 10
+        && b[..4].iter().all(u8::is_ascii_uppercase)
+        && b[4..10].iter().all(u8::is_ascii_digit)
+        && b[10..].iter().all(u8::is_ascii_uppercase)
+}
+
 const US: &[&str] = &[
     "US", "USD", "XNAS", "XNGS", "XNMS", "XNCM", "XNYS", "XASE", "ARCX", "BATS", "PINX",
 ];
@@ -118,6 +128,21 @@ mod tests {
         assert_eq!(market(Some("BOND"), None, None, Some("EUR")), "Europe");
         assert_eq!(market(Some("CRYPTO:BTC"), Some("US"), None, None), "Global");
         assert_eq!(market(None, Some(""), None, Some("JPY")), "Global");
+    }
+
+    #[test]
+    fn baltic_bonds_are_known_by_ticker() {
+        assert!(is_baltic_bond("ABCD095027A"));
+        assert!(is_baltic_bond("ABCD100028FA"));
+        for other in [
+            "AAPL",
+            "ABC1T.TL",
+            "ABCD095027",
+            "CRYPTO:BTC",
+            "ABCDEFGHIJK",
+        ] {
+            assert!(!is_baltic_bond(other), "{other}");
+        }
     }
 
     #[test]

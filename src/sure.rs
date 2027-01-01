@@ -62,6 +62,8 @@ pub struct Holding {
 pub struct Security {
     pub ticker: String,
     #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
     pub country_code: Option<String>,
     #[serde(default)]
     pub exchange_operating_mic: Option<String>,

@@ -65,6 +65,7 @@ fn parse_amount(s: &str) -> f64 {
 }
 
 struct Held {
+    class: Option<&'static str>,
     ticker: String,
     name: String,
     market: &'static str,
@@ -88,7 +89,13 @@ pub fn build(snap: &Snapshot, rates: &Rates, map: &Mapping, generated_at: String
             continue;
         }
         let sec = secs.get(h.security.ticker.as_str());
+        let cash = sec.is_some_and(|s| s.kind.as_deref() == Some("cash"));
         by_account.entry(&h.account.name).or_default().push(Held {
+            class: if cash {
+                Some("Cash")
+            } else {
+                mapping::is_baltic_bond(&h.security.ticker).then_some("Bonds")
+            },
             ticker: h.security.ticker.clone(),
             name: h
                 .security
@@ -163,7 +170,16 @@ pub fn build(snap: &Snapshot, rates: &Rates, map: &Mapping, generated_at: String
             });
         }
         for h in held {
+            let own = h
+                .class
+                .filter(|c| class.class == "Equities" && *c != "Equities");
             leaves.push(Leaf {
+                class: own.unwrap_or(&class.class).to_owned(),
+                group: match own {
+                    Some("Cash") => "Brokerage cash".into(),
+                    Some(c) => c.to_owned(),
+                    None => group.clone(),
+                },
                 currency: h.currency.clone(),
                 ..leaf(Some(h.ticker.clone()), h.name.clone(), h.value, h.market)
             });
@@ -332,6 +348,34 @@ mod tests {
         let a = build(&snap, &rates, &mapping(), "t".into());
         assert_eq!(leaf(&a, "Broker", "Apple").currency, "USD");
         assert_eq!(leaf(&a, "Broker", "World").currency, "EUR");
+    }
+
+    #[test]
+    fn bonds_and_foreign_cash_leave_an_equities_account() {
+        let snap = snapshot(
+            vec![account("Broker", "asset", "EUR", 1000000, 0)],
+            vec![
+                holding("Broker", "AAPL", Some("Apple"), "€5,000.00", "EUR"),
+                holding("Broker", "ABCD095027A", Some("Bond"), "€4,000.00", "EUR"),
+                holding(
+                    "Broker",
+                    "CASH-1-USD",
+                    Some("Cash (USD)"),
+                    "€1,000.00",
+                    "EUR",
+                ),
+            ],
+            ("10000.00", "0.00"),
+        );
+        let rates = fx::resolve(&snap, &BTreeMap::new(), &BTreeMap::new());
+        let a = build(&snap, &rates, &mapping(), "t".into());
+        assert_eq!(leaf(&a, "Broker", "Apple").class, "Equities");
+        assert_eq!(leaf(&a, "Broker", "Bond").class, "Bonds");
+        let cash = leaf(&a, "Broker", "Cash (USD)");
+        assert_eq!(
+            (cash.class.as_str(), cash.group.as_str()),
+            ("Cash", "Brokerage cash")
+        );
     }
 
     #[test]

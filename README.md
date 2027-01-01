@@ -41,6 +41,7 @@ Sure has no asset classes, so accounts are classed by type unless mapped. The fi
 ```
 
 - `class`: Property, Equities, Pension, Bonds, Cash, Crypto or Other.
+- In an Equities account, Nasdaq Baltic bonds (by ticker) count as Bonds and foreign cash as Cash.
 - `cash: "split"` moves a brokerage account's uninvested cash to Cash; the default `keep` leaves it in the account's class.
 - `netting` subtracts a liability from the asset it financed in net-worth mode.
 

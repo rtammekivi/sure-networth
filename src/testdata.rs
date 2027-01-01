@@ -45,11 +45,20 @@ pub fn snapshot(
         as_of: "2026-01-02".into(),
         accounts,
         holdings,
-        securities: vec![crate::sure::Security {
-            ticker: "AAPL".into(),
-            country_code: Some("US".into()),
-            exchange_operating_mic: Some("XNAS".into()),
-        }],
+        securities: vec![
+            crate::sure::Security {
+                ticker: "AAPL".into(),
+                kind: Some("standard".into()),
+                country_code: Some("US".into()),
+                exchange_operating_mic: Some("XNAS".into()),
+            },
+            crate::sure::Security {
+                ticker: "CASH-1-USD".into(),
+                kind: Some("cash".into()),
+                country_code: None,
+                exchange_operating_mic: None,
+            },
+        ],
         balance_sheet: BalanceSheet {
             currency: "EUR".into(),
             net_worth: money(&format!("{net:.2}")),
