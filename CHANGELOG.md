@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/rtammekivi/sure-networth/compare/v0.8.1...v0.9.0) (2027-01-01)
+
+
+### Features
+
+* **allocation:** class Baltic bonds and foreign cash by holding ([db29186](https://github.com/rtammekivi/sure-networth/commit/db29186dc69884ff33b86e7bf1649c48d5c774b9))
+
 ## [0.8.1](https://github.com/rtammekivi/sure-networth/compare/v0.8.0...v0.8.1) (2026-11-30)
 
 
